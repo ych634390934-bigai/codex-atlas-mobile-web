@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f4ed" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#191b19" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="随行">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; worker-src 'self';media-src 'self' blob:; frame-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; connect-src 'self' wss://broker.emqx.io:8084 https://ych634390934-bigai.github.io/codex-atlas-mobile-web/update.bin">
+<title>随行</title>
+<link rel="icon" type="image/png" href="./seal-192.png">
+<link rel="apple-touch-icon" href="./seal-180.png">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="stylesheet" href="./base.css">
+<script defer src="./link.js"></script>
+<script defer src="./arrival.js"></script>
+<script defer src="./security.js"></script>
+<script defer src="./access.js"></script>
+<script defer src="./transfer.js"></script>
+<script defer src="./vault.js"></script>
+<script defer src="./app.js"></script>
+</head>
+<body>
+<svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><circle cx="8.5" cy="10.5" r="1.9"/><path d="M5.5 15.5a3.5 3.5 0 0 1 6 0M15 10h3.5M15 14h2.5"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5 M4 19v-5h5 M20 10a8.4 8.4 0 0 0-14.7-3M4 14a8.4 8.4 0 0 0 14.7 3"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M5 9H3.5v11h17V9H19M12 14V2.5m-4 4 4-4 4 4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12c5-9 15-9 20 0-5 9-15 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="live" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="7" cy="12" r="1.5"/><path d="M13 12h4"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M9 13l3 3 3-3m-3-6v9"/></symbol>
+<symbol id="face" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 9v1m8-1v1m-4-1v4h-1m-2 3q3 2 6 0"/></symbol>
+</defs></svg>
+<main id="gate">
+ <div class="entry">
+  <div id="brand"><img src="./seal-192.png" width="82" height="82" alt=""><span class="breath" aria-hidden="true"><i></i><i></i><i></i></span></div>
+  <section id="welcome" aria-live="polite">
+   <h1 id="headline">随行</h1>
+   <p id="lead"></p>
+  </section>
+  <div id="directions" hidden>
+   <ol id="appleSteps">
+    <li><span><svg viewBox="0 0 24 24"><path d="M5 9H3.5v11h17V9H19M12 14V2.5m-4 4 4-4 4 4"/></svg></span><div>轻点「分享」<small>如果没看到，先点地址栏旁的「•••」</small></div></li>
+    <li><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10M12 7v10"/></svg></span><div>选择「添加到主屏幕」<small>点右上角的「添加」</small></div></li>
+    <li><span><img src="./seal-180.png" alt=""></span><div>回到桌面，点「随行」<small>行程和票证会自动装好</small></div></li>
+   </ol>
+   <ol id="androidSteps" hidden>
+    <li><span><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></span><div>轻点浏览器的菜单<small>用 Chrome 打开当前页面</small></div></li>
+    <li><span><svg viewBox="0 0 24 24"><path d="M6 18v3h12v-3M12 3v13m-5-5 5 5 5-5"/></svg></span><div>选择「安装应用」<small>部分手机叫「添加到主屏幕」</small></div></li>
+    <li><span><img src="./seal-180.png" alt=""></span><div>在桌面打开「随行」<small>行程和票证会自动装好</small></div></li>
+   </ol>
+  </div>
+  <div id="meter" hidden><progress max="1" value="0" id="bar"></progress><span id="amount"></span></div>
+  <p id="state" class="state" role="status" hidden></p>
+  <div id="scanBox" hidden><video id="camera" muted playsinline></video><button class="quiet" id="cancelScan">取消</button></div>
+  <button id="install" class="main" hidden>安装随行</button>
+  <button id="nextAction" class="main" hidden></button>
+  <small id="foot" hidden></small>
+ </div>
+</main>
+<div id="reader"></div>
+<dialog id="hub" class="panel">
+ <header><h2>随行</h2><button data-dismiss aria-label="返回行程"><svg><use href="#close"/></svg></button></header>
+ <button id="moment"><span id="clockLabel"></span><strong id="current"></strong><span id="next"></span></button>
+ <div class="group">
+  <button class="row" id="docs"><svg><use href="#card"/></svg><span>我的证件<small id="docStatus">仅本机</small></span><svg><use href="#arrow"/></svg></button>
+  <button class="row" id="sync"><svg><use href="#refresh"/></svg><span>更新行程<small id="syncStatus"></small></span><svg><use href="#arrow"/></svg></button>
+ </div>
+ <p id="hubMessage" role="status" hidden></p>
+</dialog>
+<dialog id="locker" class="panel"><header><h2>我的证件</h2><button data-dismiss aria-label="返回"><svg><use href="#close"/></svg></button></header>
+ <p>只在这台设备上加密保存。清除应用数据会丢失本机副本，请保留原件。</p>
+ <div id="files" class="group"></div>
+ <button id="addDoc" class="main"><svg><use href="#plus"/></svg>添加证件</button>
+ <input type="file" id="docFile" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
+ <small>照片或 PDF · 每份 16 MB 以内</small>
+ <p class="state" id="docMessage" role="status"></p>
+</dialog>
+<dialog id="save" class="panel"><header><h2>存到本机</h2><button data-dismiss aria-label="取消"><svg><use href="#close"/></svg></button></header>
+ <form id="saveForm"><input id="docName" type="text" maxlength="30" placeholder="简短名称，如「护照」" autocomplete="off" aria-label="证件名称" required>
+ <button type="submit" class="main" id="protect">加密保存</button><p id="saveMessage" class="state" role="status"></p></form>
+</dialog>
+<dialog id="photo">
+ <header><button data-dismiss aria-label="返回"><svg class="back"><use href="#arrow"/></svg></button><h2 id="photoTitle"></h2><button id="forget">移除</button></header>
+ <div id="pages" tabindex="0"></div>
+ <div id="pagebar"><button id="prev" aria-label="上一页"><svg class="back"><use href="#arrow"/></svg></button><span id="count"></span><button id="nextPage" aria-label="下一页"><svg><use href="#arrow"/></svg></button></div>
+</dialog>
+<dialog class="panel" id="remove"><header><h2>移除本机副本？</h2><button data-dismiss aria-label="取消"><svg><use href="#close"/></svg></button></header>
+ <p>这份副本会从此设备移除，原件不受影响。本操作无法撤销。</p>
+ <button id="erase" class="main warn">确认移除</button><button class="quiet" data-dismiss>取消</button>
+</dialog>
+<div id="toast" role="status" hidden></div><div id="veil" hidden aria-hidden="true"><svg><use href="#lock"/></svg></div>
+<noscript>随行需要 JavaScript，请在系统浏览器中打开。</noscript>
+</body>
+</html>
