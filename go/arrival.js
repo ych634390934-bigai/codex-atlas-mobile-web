@@ -24,7 +24,7 @@ async function take(){
  const expected=new URL('sw.js',base).href;
  const limit=Date.now()+5000;
  while(sw.controller?.scriptURL!==expected&&Date.now()<limit)await new Promise(r=>setTimeout(r,80));
- if(sw.controller?.scriptURL!==expected||sw.controller?.state!=='activated')throw Error('离线页面尚未接管安装，请重新打开随行');
+ if(sw.controller?.scriptURL!==expected||sw.controller?.state!=='activated')throw Error('离线页面尚未接管安装，请重新打开同行');
  const frame=document.createElement('iframe');
  frame.hidden=true;frame.referrerPolicy='no-referrer';frame.tabIndex=-1;
  try{
@@ -45,7 +45,7 @@ try{
   if(!AtlasLink.valid(hash))throw Error('安装码不完整，请使用 Mac 上的新码。');
   if(app)initial=hash;
   else{
-   if(!navigator.cookieEnabled)throw Error('浏览器没有开启 Cookie。添加到主屏幕后，请在随行里直接重扫。');
+   if(!navigator.cookieEnabled)throw Error('浏览器没有开启 Cookie。添加到主屏幕后，请在同行里直接重扫。');
    save((now()+480)+'.'+hash,480);
   }
  }

@@ -1,6 +1,7 @@
 (() => {
 'use strict';
 const S=AtlasSecure,V=AtlasVault,$=id=>document.getElementById(id);
+const duoFiles=null;
 const UPDATE='https://ych634390934-bigai.github.io/codex-atlas-mobile-web/update.bin';
 const android=location.origin==='https://appassets.androidplatform.net'&&/AtlasNativeAndroid/.test(navigator.userAgent);
 const ios=Boolean(window.webkit?.messageHandlers?.atlas)&&/AtlasNativeIOS/.test(navigator.userAgent);
@@ -77,7 +78,7 @@ function gate(){
  const has=existing||selected;
  show('gate',true);show('picker',!has);show('unlock',!!has);
  show('again',!!selected);show('quick',!!(existing&&device.bio));
- label('headline',existing?'欢迎回来':selected?'打开旅行包':'随行');
+ label('headline',existing?'欢迎回来':selected?'打开旅行包':'同行');
  label('lead',existing?'用配对码解锁本机手册和证件。':selected?'使用 Mac 上的私人配对码。本机保存加密副本，不上传原文件。':'从本机导入旅行包。行程可以离线查看，证件只保存在你的设备上。');
  label('enter',existing?'解锁':'导入并打开');
  $('password').type='password';$('password').value='';
@@ -224,7 +225,7 @@ async function attachReader(book,run){
       if(loaded)break;
       loaded=true;
       const buffer=book.slice().buffer;
-      port.postMessage({op:'load',value:{native:inApp,settings,bytes:buffer}},[buffer]);break
+      port.postMessage({op:'load',value:{native:inApp,settings,bytes:buffer,packed:!!duoFiles,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
      }
      case 'fail':stop(Error('阅读器 · '+String(value).slice(0,88)));break;
      case 'ready':readDoc=true;clearTimeout(timer);resolve();break;
@@ -239,7 +240,13 @@ async function attachReader(book,run){
       const {key,file,id}=value;
       try{
        S.check(typeof key==='string'&&/^[a-z0-9.-]{4,92}$/.test(key)&&(!file||file instanceof Blob&&file.size<=16000000),'高清图片缓存参数错误');
-       const result=await V.picture(s.key,key,file);
+       let result;
+       if(!file&&duoFiles&&Object.hasOwn(duoFiles,key)){
+        const res=await fetch('./'+duoFiles[key],{credentials:'omit',redirect:'error',cache:'no-store'});
+        S.check(res.ok,'本机高清图读取失败 · '+res.status);
+        result=await res.blob();
+        S.check(/^image\/(jpeg|webp|png)$/.test(result.type)&&result.size>0&&result.size<=16000000,'本机高清图格式不符')
+       }else result=await V.picture(s.key,key,file);
        if(session===s)send('photo',{id,value:result})
       }catch(err){if(session===s)send('photo',{id,error:describe(err)})}
       break

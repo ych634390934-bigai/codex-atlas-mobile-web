@@ -77,7 +77,7 @@ function receive(c,store,onProgress){
    try{await store(buf,key)}finally{key.fill(0);buf=null;header=null}
    step=3;
    if(c.readyState==='open')c.send('stored');
-   else h.fail(Error('资料已保存在手机，但未能通知 Mac。请重新打开随行。'))
+   else h.fail(Error('资料已保存在手机，但未能通知 Mac。请重新打开同行。'))
   }
   c.onmessage=e=>{
    try{

@@ -1,6 +1,7 @@
 (() => {
 'use strict';
 const S=AtlasSecure,V=AtlasVault,$=id=>document.getElementById(id);
+const duoFiles=null;
 const UPDATE='https://ych634390934-bigai.github.io/codex-atlas-mobile-web/update.bin';
 const show=(id,on)=>{$(id).hidden=!on};
 const label=(id,val)=>{$(id).textContent=val};
@@ -43,7 +44,7 @@ function action(name,job){
  label('nextAction',name);$('nextAction').onclick=job;show('nextAction',true)
 }
 function installScreen(){
- present('steps','把随行放到桌面','以后点一下图标，没网也能看行程。','安装时请让手机和 Mac 保持在同一 Wi-Fi。');
+ present('steps','把同行放到桌面','以后点一下图标，没网也能看行程。','安装时请让手机和 Mac 保持在同一 Wi-Fi。');
  show('directions',true);show('appleSteps',!isDroid);show('androidSteps',isDroid);
  show('install',!!(isDroid&&installEvent));
  if(A.issue)report('state',Error(A.issue));
@@ -53,14 +54,14 @@ window.addEventListener('beforeinstallprompt',e=>{
  if(isDroid&&$('gate').dataset.look==='steps')show('install',true)
 });
 window.addEventListener('appinstalled',()=>{
- if(!A.app)present('done','现在打开「随行」','回到手机桌面，点黑底纸飞机图标。')
+ if(!A.app)present('done','现在打开「同行」','回到手机桌面，点黑金图标。')
 });
 on('install',async()=>{
  if(!installEvent)return;
  try{
   await installEvent.prompt();
   const answer=await installEvent.userChoice;
-  if(answer.outcome==='accepted')present('done','在桌面点「随行」','行程和票证会自动装好。')
+  if(answer.outcome==='accepted')present('done','在桌面点「同行」','行程和票证会自动装好。')
  }catch(e){report('state',e)}
  finally{installEvent=null;show('install',false)}
 });
@@ -77,7 +78,7 @@ function endCamera(){
  liveStream=null;$('camera').srcObject=null
 }
 function needCode(msg){
- present('code','扫描 Mac 上的安装码','在 Mac 打开「装随行」，把手机对准二维码。');
+ present('code','扫描 Mac 上的安装码','在 Mac 打开安装器，把手机对准二维码。');
  if(msg)report('state',Error(msg));
  action('重新扫码',scan);
 }
@@ -106,7 +107,7 @@ async function scan(){
     const read=window.jsQR(context.getImageData(0,0,side,side).data,side,side,{inversionAttempts:'dontInvert'});
     if(read){
      const prefix=launchPage.href+'#';
-     S.check(read.data.startsWith(prefix)&&AtlasLink.valid(read.data.slice(prefix.length)),'这张二维码不属于随行');
+     S.check(read.data.startsWith(prefix)&&AtlasLink.valid(read.data.slice(prefix.length)),'这张二维码不属于同行');
      endCamera();await join(read.data.slice(prefix.length));return;
     }
    }
@@ -148,7 +149,7 @@ function failedInstall(e){
 }
 async function openAutomatic(){if(!session&&!opening)await unlock()}
 function gate(){present('error','打开行程时遇到问题');action('重新打开',()=>location.reload())}
-function openingScreen(){present('resume','随行')}
+function openingScreen(){present('resume','同行')}
 async function unlock(prepared){
  if(session||opening)return;
  opening=true;
@@ -186,7 +187,7 @@ async function unlock(prepared){
  }finally{root?.fill(0);opening=false}
 }
 async function receivePacket(packet,key){
- present('busy','正在保存离线行程','请先别关掉随行。');
+ present('busy','正在保存离线行程','请先别关掉同行。');
  const {book,meta}=await S.unpack(packet,key);
  const salt=S.random(16),access=await AtlasAccess.protect(key);
  await V.install(packet,salt,access);
@@ -228,7 +229,7 @@ async function join(secret){
  }catch(e){fail(e)}
 }
 async function startInstall(){
- present('busy','正在准备随行','首次打开请保持联网。');
+ present('busy','正在准备同行','首次打开请保持联网。');
  try{
   await shell();
   await join(await A.take())
@@ -308,7 +309,7 @@ async function attachReader(book,run){
       if(loaded)break;
       loaded=true;
       const buffer=book.slice().buffer;
-      port.postMessage({op:'load',value:{native:false,settings,bytes:buffer}},[buffer]);break
+      port.postMessage({op:'load',value:{native:false,settings,bytes:buffer,packed:!!duoFiles,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
      }
      case 'fail':stop(Error('阅读器 · '+String(value).slice(0,88)));break;
      case 'ready':readDoc=true;applyViewport();clearTimeout(timer);resolve();break;
@@ -323,7 +324,13 @@ async function attachReader(book,run){
       const {key,file,id}=value;
       try{
        S.check(typeof key==='string'&&/^[a-z0-9.-]{4,92}$/.test(key)&&(!file||file instanceof Blob&&file.size<=16000000),'高清图片缓存参数错误');
-       const result=await V.picture(s.key,key,file);
+       let result;
+       if(!file&&duoFiles&&Object.hasOwn(duoFiles,key)){
+        const res=await fetch('./'+duoFiles[key],{credentials:'omit',redirect:'error',cache:'no-store'});
+        S.check(res.ok,'本机高清图读取失败 · '+res.status);
+        result=await res.blob();
+        S.check(/^image\/(jpeg|webp|png)$/.test(result.type)&&result.size>0&&result.size<=16000000,'本机高清图格式不符')
+       }else result=await V.picture(s.key,key,file);
        if(session===s)send('photo',{id,value:result})
       }catch(err){if(session===s)send('photo',{id,error:describe(err)})}
       break

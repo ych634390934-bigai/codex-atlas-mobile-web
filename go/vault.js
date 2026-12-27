@@ -13,7 +13,7 @@ async function start(){
     req.onupgradeneeded=()=>{for(const name of ['state','files'])req.result.createObjectStore(name)};
     req.onsuccess=()=>resolve(req.result);
     req.onerror=()=>reject(req.error);
-    req.onblocked=()=>reject(new Error('请先关闭其他随行页面'));
+    req.onblocked=()=>reject(new Error('请先关闭其他同行页面'));
  });
  db.onversionchange=()=>db.close();
 }
@@ -153,7 +153,7 @@ async function picture(key,name,file){
  if(!file){
   const stored=await read(id);if(!stored)return undefined;
   const raw=await S.open(key,stored,S.text(id));
-  return new Blob([raw],{type:'image/'+(S.hex(raw.slice(0,3))==='ffd8ff'?'jpeg':S.hex(raw.slice(0,4))==='89504e47'?'png':'webp')})
+  return new Blob([raw],{type:'image/'+(S.hex(raw.slice(0,3))==='ffd8ff'?'jpeg':S.hex(raw.slice(0,4))==='89504e47'?'png':S.hex(raw.slice(4,8))==='66747970'?'avif':'webp')})
  }
  const packet=await S.seal(key,await file.arrayBuffer(),S.text(id));
  const tx=db.transaction('state','readwrite');

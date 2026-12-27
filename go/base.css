@@ -17,7 +17,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 h1,h2,p{margin:0}h1{font-size:clamp(30px,8.4vw,38px);line-height:1.2;letter-spacing:-.035em;font-weight:670}p{color:var(--muted);text-wrap:pretty;font-size:15px;line-height:1.65}
 #gate,#reader,#veil{position:fixed;inset:0}#gate{display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;padding:calc(var(--top) + 24px) var(--edge) calc(var(--bottom) + 12px)}
 .wrap{width:min(100%,378px);text-align:center}
-.hero{width:100%;aspect-ratio:420/274;max-height:34svh;border-radius:clamp(22px,7vw,32px);background:url(./via.svg) center 56% / cover;box-shadow:inset 0 0 0 1px var(--line)}
+.hero{width:96px;height:96px;margin:0 auto;background:url(./duo.svg) center / contain no-repeat}
 .intro{margin:clamp(21px,4.5vh,44px) 0 25px}#lead{margin:12px auto 0;max-width:20em;text-wrap:balance}
 .main{width:100%;border-radius:28px;min-height:54px;background:var(--green);color:var(--on);font-weight:580;gap:9px;font-size:17px}.main.warn{background:#a43328;color:white}
 .quiet{width:100%;gap:7px;font-size:15px;min-height:46px;font-weight:510;color:var(--accent)}.quiet svg{width:19px;height:19px}
@@ -54,7 +54,7 @@ html.concealed dialog{opacity:0}html.concealed dialog::backdrop{background:var(-
 #gate{padding:calc(22px + var(--top)) var(--edge) calc(20px + var(--bottom));display:flex;flex-direction:column}
 .entry{width:min(100%,382px);text-align:center;margin:auto}
 #brand{display:grid;justify-content:center;justify-items:center;margin:0 0 21px}
-#brand img{height:78px;width:78px;display:block;border-radius:23%;box-shadow:0 8px 21px #16181610}
+#brand img{height:78px;width:78px;display:block}
 #headline{font-size:26px;line-height:1.36;letter-spacing:.02em;font-weight:640;margin:0;color:var(--ink)}
 #lead{font-size:15px;line-height:1.6;margin:9px auto 0;max-width:22em;padding:0 6px;text-wrap:balance}
 #lead:empty{display:none}
@@ -65,7 +65,7 @@ html.concealed dialog{opacity:0}html.concealed dialog::backdrop{background:var(-
 #directions li+li{border-top:1px solid var(--line)}
 #directions li span{display:grid;place-items:center;flex:none;width:36px;height:36px;color:var(--green)}
 #directions li svg{height:25px;width:25px}
-#directions li img{width:31px;border-radius:8px}
+#directions li img{width:31px}
 #directions li small{margin-top:4px;line-height:1.55;font-size:13px;font-weight:420}
 #state{margin:14px auto 0;max-width:24em;text-wrap:pretty;overflow-wrap:anywhere}
 #meter{margin:25px auto 0;width:min(85%,280px);color:var(--muted);font-size:14px}
@@ -80,6 +80,7 @@ html.concealed dialog{opacity:0}html.concealed dialog::backdrop{background:var(-
 .breath i{width:5px;height:5px;border-radius:50%;background:var(--ink);animation:hop 1.08s ease-in-out infinite;opacity:.36}
 .breath i:nth-child(2){animation-delay:.13s}
 .breath i:nth-child(3){animation-delay:.26s}
+#gate:not([data-look]),#gate[data-look="resume"],#gate[data-look="busy"]{background:#141416;--ink:#E4C590;--muted:#E4C590}
 #gate[data-look="busy"] .breath{display:flex}
 #gate[data-look="busy"] h1{font-size:20px}
 @keyframes hop{0%,50%,100%{transform:translateY(0);opacity:.31}24%{transform:translateY(-5px);opacity:.9}}

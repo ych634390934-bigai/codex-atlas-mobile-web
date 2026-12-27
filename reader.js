@@ -110,11 +110,21 @@ async function boot(event){
 }
 function load(value){
  try{
-  const content=new TextDecoder('utf-16le',{fatal:true}).decode(value.bytes);
+  let content=new TextDecoder('utf-16le',{fatal:true}).decode(value.bytes);
   appMode=value.native;
   const prefix='<meta http-equiv="Content-Security-Policy" content="default-src \'none\';script-src \'unsafe-inline\';style-src \'unsafe-inline\';img-src data: blob: https:;font-src data: blob:;connect-src https: blob: data:;media-src blob: data:;worker-src blob:;frame-src blob:;object-src \'none\';base-uri \'none\';form-action \'none\'"><meta name="referrer" content="no-referrer"><script>const localStorage=window.atlasStore.preferences,sessionStorage=window.atlasStore.temporary,indexedDB=window.atlasStore.images;<\/script>';
+  // Only authenticated, hash-pinned HTML reaches this point. Keep the stored book unchanged.
+  const hook='for(const sheet of sheets)sheet.textContent=';
+  if(!content.includes(hook)||!content.includes('script.textContent=program;'))throw Error('手册加载器版本不匹配');
+  content=content.replace(hook,'const localProgram=window.atlasStore.upgrade(program,styles);'+hook)
+    .replace('script.textContent=program;','script.textContent=localProgram;');
   document.open();
-  window.atlasStore={preferences:memory(value.settings,true),temporary:memory({},false),images:photos()};
+  window.atlasStore={preferences:memory(value.settings,true),temporary:memory({},false),images:photos(),packed:value.packed,preload:value.preload,media:duoMedia,upgrade(program,styles){
+    const next=duoBook(program,styles);
+    if(!next.includes("if(durable){")||!next.includes("function atlasViewer("))throw Error("手册图片模块版本不匹配");
+    return next.replace("if(durable){","if(durable||window.atlasStore.packed){")
+     .replace("function atlasViewer(","window.atlasStore.media(atlasWide,atlasCached);\nfunction atlasViewer(")
+  }};
   document.write(content.replace('<head>','<head>'+prefix));
   document.close();
   let n=0;
@@ -134,7 +144,7 @@ window.addEventListener('message',async function start(event){
  if(event.source!==parent||event.data!=='ATLAS_START'||event.ports.length!==1)return;
  window.removeEventListener('message',start);
  const channel=event.ports[0];
- const body='<meta charset="utf-8"><script>('+inBookSandbox.toString()+')();<\/script>';
+ const body='<meta charset="utf-8"><script>'+duoBook.toString()+'\n'+duoMedia.toString()+'\n('+inBookSandbox.toString()+')();<\/script>';
  const url=URL.createObjectURL(new Blob([body],{type:'text/html;charset=utf-8'}));
  const frame=document.createElement('iframe');
  frame.title='旅行手册';frame.setAttribute('allow','clipboard-write *');frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals');
