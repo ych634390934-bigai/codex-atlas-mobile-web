@@ -282,15 +282,22 @@ function readInsets(){
  return ['top','right','bottom','left'].map(d=>parseFloat(css.getPropertyValue('--sx-pad-'+d)))
 }
 function applyViewport(){if(readDoc)send('insets',readInsets())}
+window.atlasInsets=values=>{
+ if(!Array.isArray(values)||values.length!==4||values.some(v=>!Number.isFinite(v)||v<0||v>320))throw Error('屏幕边距无效');
+ for(const [i,d] of ['top','right','bottom','left'].entries())document.documentElement.style.setProperty('--sx-pad-'+d,values[i]+'px');
+ applyViewport()
+};
 window.addEventListener('resize',applyViewport,{passive:true});
 window.addEventListener('orientationchange',applyViewport,{passive:true});
+for(const n of ['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),{passive:false,capture:true});
 const validPreference=k=>typeof k==='string'&&/^codex-(iberia-(book-v2|map-v2|locale-v1|ui-sound-v1|passenger-v2|open-transfers-v1)|trip-forecast-v2-.{1,32})$/.test(k);
 function send(op,value){port?.postMessage({op,value})}
 async function attachReader(book,run){
  detachReader();
  const reader=document.createElement('iframe');
  reader.title='离线旅行手册';reader.referrerPolicy='no-referrer';
- reader.setAttribute('allow','fullscreen; clipboard-write');
+ reader.setAttribute('allow','fullscreen; clipboard-write *');
+ S.check(navigator.serviceWorker?.controller,'请等待离线组件安装完成后重新打开');
  readFrame=reader;
  const s=session;
  const settings=await V.settings(s.key);
@@ -308,8 +315,9 @@ async function attachReader(book,run){
      case 'connected':{
       if(loaded)break;
       loaded=true;
-      const buffer=book.slice().buffer;
-      port.postMessage({op:'load',value:{native:false,settings,bytes:buffer,packed:!!duoFiles,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
+      const buffer=book.buffer;
+      new Uint8Array(buffer,0,book.byteOffset).fill(0);
+      port.postMessage({op:'load',value:{native:false,settings,bytes:buffer,offset:book.byteOffset,size:book.byteLength,packed:duoFiles?Object.fromEntries(Object.entries(duoFiles).map(([k,v])=>[k,v.slice(1)])):null,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
      }
      case 'fail':stop(Error('阅读器 · '+String(value).slice(0,88)));break;
      case 'ready':readDoc=true;applyViewport();clearTimeout(timer);resolve();break;
@@ -326,7 +334,7 @@ async function attachReader(book,run){
        S.check(typeof key==='string'&&/^[a-z0-9.-]{4,92}$/.test(key)&&(!file||file instanceof Blob&&file.size<=16000000),'高清图片缓存参数错误');
        let result;
        if(!file&&duoFiles&&Object.hasOwn(duoFiles,key)){
-        const res=await fetch('./'+duoFiles[key],{credentials:'omit',redirect:'error',cache:'no-store'});
+        const res=await fetch('./'+duoFiles[key][0],{credentials:'omit',redirect:'error',cache:'no-store'});
         S.check(res.ok,'本机高清图读取失败 · '+res.status);
         result=await res.blob();
         S.check(/^image\/(jpeg|webp|png)$/.test(result.type)&&result.size>0&&result.size<=16000000,'本机高清图格式不符')
@@ -339,8 +347,8 @@ async function attachReader(book,run){
     }
    }catch(e){if(readDoc)toast(describe(e));else stop(e)}
   };
-  reader.addEventListener('load',()=>{if(run===generation)reader.contentWindow.postMessage('ATLAS_START','*',[pipe.port2])},{once:true});
-  reader.src='./reader.html';$('reader').replaceChildren(reader)
+  reader.addEventListener('load',()=>{if(run!==generation)return;if(reader.contentDocument){stop(Error('手册未隔离，已停止打开'));return}reader.contentWindow.postMessage('ATLAS_START','*',[pipe.port2])},{once:true});
+  reader.src='./offline-book-v1/';$('reader').replaceChildren(reader)
  });
 }
 function paintChanges(){
@@ -456,7 +464,7 @@ $('docFile').onchange=()=>{
  saveFile=f;$('docName').value='';setState('saveMessage','');
  $('save').showModal();$('docName').focus()
 };
-$('save').onclose=()=>{saveFile=null;$('docName').value=''};
+$('save').onclose=()=>{if($('save').open)return;saveFile=null;$('docName').value=''};
 $('saveForm').onsubmit=async e=>{
  e.preventDefault();const s=session;
  if(!s||!saveFile||$('protect').disabled)return;

@@ -90,44 +90,14 @@ async function getFile(id,key){
  return S.open(key,row.packet,S.text('file:'+id));
 }
 function viewer(frame){
- let target=null,scale=1,start=0,px=0,py=0,ox=0,oy=0,firstTap=0;
- const points=new Map();
- function draw(factor,x=frame.clientWidth/2,y=frame.clientHeight/2){
-  if(!target)return;
-  const [w,h]=target.tagName==='IMG'?[target.naturalWidth,target.naturalHeight]:[target.width,target.height];
-  if(!w||!h||!frame.clientWidth)return;
-  const ratio=Math.min(frame.clientWidth/w,frame.clientHeight/h),left=frame.scrollLeft,top=frame.scrollTop;
-  const u=(left+x-Math.max(0,(frame.clientWidth-w*ratio*scale)/2))/scale;
-  const v=(top+y-Math.max(0,(frame.clientHeight-h*ratio*scale)/2))/scale;
-  scale=Math.min(6,Math.max(1,factor));
-  target.style.width=Math.floor(w*ratio*scale)+'px';target.style.height=Math.floor(h*ratio*scale)+'px';
-  frame.scrollLeft=u*scale-x;frame.scrollTop=v*scale-y;
+ let target=null;
+ const lens=duoLens(frame,()=>target);
+ const resize=new ResizeObserver(()=>lens.reset());resize.observe(frame);
+ return el=>{
+  lens.reset();target=el;
+  if(el){el.draggable=false;el.style.width=el.style.height='100%'}
+  frame.replaceChildren(...(el?[el]:[]))
  }
- const distance=()=>{const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)};
- const local=e=>{const r=frame.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
- const focus=p=>{px=p.x;py=p.y;ox=frame.scrollLeft;oy=frame.scrollTop};
- frame.onpointerdown=e=>{
-  frame.setPointerCapture(e.pointerId);const p=local(e);points.set(e.pointerId,p);
-  if(points.size===1)focus(p);
-  if(points.size===2){firstTap=0;start=distance()/scale}
- };
- frame.onpointermove=e=>{
-  if(!points.has(e.pointerId))return;
-  const p=local(e);points.set(e.pointerId,p);
-  if(points.size===2&&start>0){
-   const [a,b]=points.values();draw(distance()/start,(a.x+b.x)/2,(a.y+b.y)/2)
-  }else if(points.size===1){frame.scrollLeft=ox+px-p.x;frame.scrollTop=oy+py-p.y}
- };
- frame.onpointerup=e=>{
-  const p=local(e);
-  if(points.size===1&&start===0&&Math.hypot(px-p.x,py-p.y)<8){
-   const t=performance.now();if(firstTap>0&&t-firstTap<310){draw(scale>1?1:2.6,p.x,p.y);firstTap=0}else firstTap=t
-  }
-  points.delete(e.pointerId);if(!points.size)start=0;else if(points.size===1)focus([...points.values()][0])
- };
- frame.onpointercancel=()=>{points.clear();start=0;firstTap=0};
- new ResizeObserver(()=>draw(scale)).observe(frame);
- return el=>{target=el;scale=1;start=0;firstTap=0;points.clear();frame.replaceChildren(...(el?[el]:[]));draw(1)}
 }
 async function settings(key){
  const tx=db.transaction('state','readonly');

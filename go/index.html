@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#141416">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="同行">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; worker-src 'self';media-src 'self' blob:; frame-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; connect-src 'self' wss://broker.emqx.io:8084 https://ych634390934-bigai.github.io/codex-atlas-mobile-web/update.bin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; connect-src 'self' wss://broker.emqx.io:8084 https://ych634390934-bigai.github.io/codex-atlas-mobile-web/update.bin">
 <title>同行</title>
 <link rel="icon" type="image/svg+xml" href="./duo.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="./duo-180.png">
@@ -19,6 +19,7 @@
 <script defer src="./security.js"></script>
 <script defer src="./access.js"></script>
 <script defer src="./transfer.js"></script>
+<script defer src="./duo.js"></script>
 <script defer src="./vault.js"></script>
 <script defer src="./app.js"></script>
 </head>
@@ -46,7 +47,7 @@
   <div id="directions" hidden>
    <ol id="appleSteps">
     <li><span><svg viewBox="0 0 24 24"><path d="M5 9H3.5v11h17V9H19M12 14V2.5m-4 4 4-4 4 4"/></svg></span><div>轻点「分享」<small>如果没看到，先点地址栏旁的「•••」</small></div></li>
-    <li><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10M12 7v10"/></svg></span><div>选择「添加到主屏幕」<small>点右上角的「添加」</small></div></li>
+    <li><span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10M12 7v10"/></svg></span><div>选择「添加到主屏幕」<small>开启「作为网页 App 打开」，点「添加」</small></div></li>
     <li><span><img src="./duo-180.png" alt=""></span><div>回到桌面，点「同行」<small>行程和票证会自动装好</small></div></li>
    </ol>
    <ol id="androidSteps" hidden>

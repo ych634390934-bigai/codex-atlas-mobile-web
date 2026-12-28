@@ -6,17 +6,63 @@ const UPDATE='https://ych634390934-bigai.github.io/codex-atlas-mobile-web/update
 const android=location.origin==='https://appassets.androidplatform.net'&&/AtlasNativeAndroid/.test(navigator.userAgent);
 const ios=Boolean(window.webkit?.messageHandlers?.atlas)&&/AtlasNativeIOS/.test(navigator.userAgent);
 const inApp=android||ios;
+// Only the app's pinned main document receives this WebMessagePort.
+let portId=0;
+const pendingNative=new Map();
+const pipeReady=android?new Promise((resolve,reject)=>{
+ const timer=setTimeout(()=>{removeEventListener('message',receive);reject(Error('未能连接本机阅读器，请重新启动同行'))},18000);
+ function receive(e){
+  if(e.data!=='DuoPort1'||(e.source!==null&&e.source!==window)||e.ports.length!==1||window.top!==window)return;
+  removeEventListener('message',receive);clearTimeout(timer);
+  const port=e.ports[0];
+  port.onmessage=e=>{
+   const msg=JSON.parse(e.data);
+   const job=pendingNative.get(msg.id);
+   if(job){clearTimeout(job.timeout);pendingNative.delete(msg.id);job.resolve(msg)}
+  };
+  resolve(port)
+ }
+ addEventListener('message',receive)
+}):null;
 const native=async(op,value='')=>{
  let r;
- if(ios) r=await window.webkit.messageHandlers.atlas.postMessage({op,value});
+ if(ios)r=await window.webkit.messageHandlers.atlas.postMessage({op,value});
  else if(android){
-  const out=window.prompt('AtlasNative1',JSON.stringify({op,value}));
-  if(!out)throw Error('设备操作已取消');
-  r=JSON.parse(out);
+  const port=await pipeReady;
+  r=await new Promise((resolve,reject)=>{
+   const id=++portId;
+   const timeout=setTimeout(()=>{pendingNative.delete(id);reject(Error('本机操作超时 · '+op))},op==='surface'?6000:180000);
+   pendingNative.set(id,{resolve,timeout});
+   try{port.postMessage(JSON.stringify({id,op,value}))}
+   catch(e){clearTimeout(timeout);pendingNative.delete(id);reject(e)}
+  })
  }else throw Error('此操作仅在手机原生版中可用');
  if(!r?.ok)throw Error(r?.error||'系统未完成操作');
- return r.value;
+ return r.value
 };
+let fromBook={secret:true,color:'#141416',seq:0},surfaceGeneration=0;
+async function setSurface(update){
+ if(!inApp)return;
+ if(update){
+  if(typeof update.secret!=='boolean'||!Number.isSafeInteger(update.seq)||!/^#[0-9a-f]{6}$/i.test(update.color))throw Error('无效的显示请求');
+  fromBook=update
+ }
+ const token=++surfaceGeneration;
+ const sensitive=fromBook.secret||!!document.querySelector('#gate:not([hidden]),#locker[open],#save[open],#photo[open],#remove[open]');
+ document.documentElement.classList.toggle('guarding',sensitive);
+ const {seq,color}=fromBook;
+ if(!sensitive)await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ if(token!==surfaceGeneration)return;
+ await native('surface',(sensitive?'1':'0')+color);
+ if(token!==surfaceGeneration)return;
+ document.documentElement.classList.remove('guarding');
+ send('shown',seq)
+}
+if(inApp){
+ const update=()=>setSurface().catch(err=>{console.error('显示保护切换失败',err.message);toast(err.message)});
+ const monitor=new MutationObserver(update);
+ for(const el of document.querySelectorAll('#gate,#locker,#save,#photo,#remove'))monitor.observe(el,{attributes:true,attributeFilter:['open','hidden']});
+}
 const show=(id,on)=>{$(id).hidden=!on};
 const label=(id,val)=>{$(id).textContent=val};
 const setState=(id,msg,error=false)=>{label(id,msg);$(id).classList.toggle('error',error)};
@@ -201,12 +247,27 @@ async function unlock(quick){
 $('unlock').onsubmit=e=>{e.preventDefault();unlock(false)};
 on('quick',()=>unlock(true));
 const validPreference=k=>typeof k==='string'&&/^codex-(iberia-(book-v2|map-v2|locale-v1|ui-sound-v1|passenger-v2|open-transfers-v1)|trip-forecast-v2-.{1,32})$/.test(k);
+function readInsets(){
+ const css=getComputedStyle(document.documentElement);
+ return ['top','right','bottom','left'].map(d=>parseFloat(css.getPropertyValue('--sx-pad-'+d)))
+}
+function applyViewport(){if(readDoc)send('insets',readInsets())}
+window.atlasInsets=values=>{
+ if(!Array.isArray(values)||values.length!==4||values.some(v=>!Number.isFinite(v)||v<0||v>320))throw Error('屏幕边距无效');
+ for(const [i,d] of ['top','right','bottom','left'].entries())document.documentElement.style.setProperty('--sx-pad-'+d,values[i]+'px');
+ applyViewport()
+};
+window.addEventListener('resize',applyViewport,{passive:true});
+window.addEventListener('orientationchange',applyViewport,{passive:true});
+for(const n of ['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),{passive:false,capture:true});
+
 function send(op,value){port?.postMessage({op,value})}
 async function attachReader(book,run){
  detachReader();
  const reader=document.createElement('iframe');
  reader.title='离线旅行手册';reader.referrerPolicy='no-referrer';
- reader.setAttribute('allow','fullscreen; clipboard-write');
+ reader.setAttribute('allow','fullscreen; clipboard-write *');
+ S.check(navigator.serviceWorker?.controller,'请等待离线组件安装完成后重新打开');
  readFrame=reader;
  const s=session;
  const settings=await V.settings(s.key);
@@ -224,11 +285,12 @@ async function attachReader(book,run){
      case 'connected':{
       if(loaded)break;
       loaded=true;
-      const buffer=book.slice().buffer;
-      port.postMessage({op:'load',value:{native:inApp,settings,bytes:buffer,packed:!!duoFiles,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
+      const buffer=book.buffer;
+      new Uint8Array(buffer,0,book.byteOffset).fill(0);
+      port.postMessage({op:'load',value:{native:inApp,settings,bytes:buffer,offset:book.byteOffset,size:book.byteLength,packed:duoFiles?Object.fromEntries(Object.entries(duoFiles).map(([k,v])=>[k,v.slice(1)])):null,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
      }
      case 'fail':stop(Error('阅读器 · '+String(value).slice(0,88)));break;
-     case 'ready':readDoc=true;clearTimeout(timer);resolve();break;
+     case 'ready':readDoc=true;applyViewport();clearTimeout(timer);resolve();break;
      case 'hub':if(readDoc)openHub();break;
      case 'toast':if(!document.querySelector('dialog[open]'))toast(value);break;
      case 'active':idle();break;
@@ -242,7 +304,7 @@ async function attachReader(book,run){
        S.check(typeof key==='string'&&/^[a-z0-9.-]{4,92}$/.test(key)&&(!file||file instanceof Blob&&file.size<=16000000),'高清图片缓存参数错误');
        let result;
        if(!file&&duoFiles&&Object.hasOwn(duoFiles,key)){
-        const res=await fetch('./'+duoFiles[key],{credentials:'omit',redirect:'error',cache:'no-store'});
+        const res=await fetch('./'+duoFiles[key][0],{credentials:'omit',redirect:'error',cache:'no-store'});
         S.check(res.ok,'本机高清图读取失败 · '+res.status);
         result=await res.blob();
         S.check(/^image\/(jpeg|webp|png)$/.test(result.type)&&result.size>0&&result.size<=16000000,'本机高清图格式不符')
@@ -251,6 +313,7 @@ async function attachReader(book,run){
       }catch(err){if(session===s)send('photo',{id,error:describe(err)})}
       break
      }
+     case 'surface':await setSurface(value);break;
      case 'link':
       if(inApp&&typeof value==='string'&&trustedLink(value))await native('open',value);break;
      case 'export':{
@@ -263,8 +326,8 @@ async function attachReader(book,run){
     }
    }catch(e){if(readDoc)toast(describe(e));else stop(e)}
   };
-  reader.addEventListener('load',()=>{if(run===generation)reader.contentWindow.postMessage('ATLAS_START','*',[pipe.port2])},{once:true});
-  reader.src='./reader.html';$('reader').replaceChildren(reader)
+  reader.addEventListener('load',()=>{if(run!==generation)return;if(reader.contentDocument){stop(Error('手册未隔离，已停止打开'));return}reader.contentWindow.postMessage('ATLAS_START','*',[pipe.port2])},{once:true});
+  reader.src='./offline-book-v1/';$('reader').replaceChildren(reader)
  });
 }
 function paintChanges(){
@@ -276,6 +339,7 @@ function trustedLink(url){
  return u.protocol==='https:'&&u.hostname||
    u.protocol==='iosamap:'&&u.hostname==='path'||
    u.protocol==='baidumap:'&&u.hostname==='map'&&u.pathname==='/direction'||
+   u.protocol==='mailto:'&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.pathname)&&!u.search&&!u.hash||
    u.protocol==='tel:'&&/^[+\d ().-]{3,32}$/.test(u.pathname)
 }
 function paintNow(){
@@ -419,7 +483,7 @@ $('docFile').onchange=()=>{
  saveFile=f;$('docName').value='';setState('saveMessage','');
  $('save').showModal();$('docName').focus()
 };
-$('save').onclose=()=>{saveFile=null;$('docName').value=''};
+$('save').onclose=()=>{if($('save').open)return;saveFile=null;$('docName').value=''};
 $('saveForm').onsubmit=async e=>{
  e.preventDefault();const s=session;
  if(!s||!saveFile||$('protect').disabled)return;
