@@ -33,7 +33,60 @@ const A=AtlasArrival;
 let opening=false,cameraJob=0,liveStream=null,localAccess,offlineReady;
 const launchPage=new URL('./',location.href);
 const isDroid=/Android/.test(navigator.userAgent);
+let renewing=false;
+// The QR update is available only on an already-enrolled home screen app.
+// No new pairing link, document picker or reset of device credentials.
+const renew=document.createElement('button');
+renew.id='renew';renew.className='row';renew.type='button';
+renew.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M3 12h18M8 8h2v1H8zM14 15h2v1h-2z"/></svg><span>扫码补票<small>扫描 Mac 上「装同行」的二维码</small></span><svg><use href="#arrow"/></svg>';
+$('sync').after(renew);
+const backToBook=document.createElement('button');
+backToBook.type='button';backToBook.className='quiet';backToBook.hidden=true;
+backToBook.textContent='返回原行程';$('nextAction').after(backToBook);
+function leaveRenewal(){
+ if(joining)return;
+ endCamera();renewing=false;backToBook.hidden=true;
+ show('gate',false);show('reader',true);applyViewport()
+}
+backToBook.onclick=leaveRenewal;
+renew.onclick=()=>{
+ if(!session||!existing||joining||renewing)return;
+ renewing=true;$('hub').close();show('reader',false);
+ scan()
+};
+async function receiveRenewal(packet,incomingKey){
+ present('busy','正在核对票证','原来的证件和设置会保留。');
+ const before=session;
+ const {book,meta,current}=await S.unpack(packet,incomingKey);
+ S.check(current,'安装码对应较早的手册，请打开 Mac 上最新版「装同行」。');
+ const old=before.meta;
+ S.check(old.group===meta.group&&old.readKey===meta.readKey&&old.sign.x===meta.sign.x&&old.sign.y===meta.sign.y&&
+  old.events.length===meta.events.length&&old.events.every((e,i)=>e.id===meta.events[i].id&&e.date===meta.events[i].date),
+  '这是另一份行程的安装码。原行程未更改。');
+ S.check(session===before&&renewing,'本次传输已结束');
+ // Re-envelope the validated book with the original device secret. Never move the
+ // session key or the new sender's one-time key across the sandbox boundary.
+ const root=await AtlasAccess.open(localAccess);
+ let keep=false;
+ try{
+  const header=packet.subarray(0,24);
+  const aes=await crypto.subtle.importKey('raw',root,'AES-GCM',false,['encrypt']);
+  const sealed=await S.seal(aes,new Uint8Array(book.buffer),header);
+  const next=new Uint8Array(24+sealed.length);next.set(header);next.set(sealed,24);
+  const checked=await S.unpack(next,root);
+  S.check(checked.current&&checked.meta.group===old.group&&session===before,'本机校验未通过');
+  await V.acceptBook(next);
+  const stored=await V.activeBook();
+  S.check(stored?.length===next.length&&await S.digest(stored)===await S.digest(next),'本机未能确认接收结果，请重新打开同行');
+  keep=true;
+  return {root,book:checked.book,meta:checked.meta,current:true}
+ }finally{
+  new Uint8Array(book.buffer).fill(0);
+  if(!keep)root.fill(0)
+ }
+}
 function present(look,title,hint='',foot=''){
+ backToBook.hidden=!(renewing&&look==='code');
  $('gate').dataset.look=look;
  show('gate',true);label('headline',title);label('lead',hint);label('foot',foot);
  show('foot',!!foot);
@@ -118,7 +171,7 @@ async function scan(){
   endCamera();needCode(e.name==='NotAllowedError'?'相机权限未打开，请到系统设置里允许扫码。':describe(e))
  }
 }
-on('cancelScan',()=>{endCamera();needCode('')});
+on('cancelScan',()=>{if(renewing)leaveRenewal();else{endCamera();needCode('')}});
 window.addEventListener('pagehide',endCamera);
 function waitForShell(){
  if(!navigator.serviceWorker)throw Error('此浏览器不支持离线安装');
@@ -157,13 +210,13 @@ async function unlock(prepared){
  try{
   const authorization=prepared?null:AtlasAccess.open(localAccess);
   openingScreen();
-  let book,meta;
-  if(prepared){root=prepared.root;book=prepared.book;meta=prepared.meta}
+  let book,meta,current;
+  if(prepared){root=prepared.root;book=prepared.book;meta=prepared.meta;current=prepared.current}
   else {
    root=await authorization;
-   const encrypted=await V.read('book');
+   const encrypted=await V.activeBook();
    S.check(encrypted,'本机手册缺失，请重新安装');
-   ({book,meta}=await S.unpack(encrypted,root))
+   ({book,meta,current}=await S.unpack(encrypted,root))
   }
   if(run!==generation)return;
   const salt=await V.read('device');
@@ -176,7 +229,8 @@ async function unlock(prepared){
    catch(e){damage='未能验证本机更新，现显示原行程。'+describe(e)}
   }
   if(run!==generation)return;
-  session={meta,key,...snap,checked:0,status:'',fetching:null,damage};root.fill(0);root=null;
+  session={meta,key,...snap,current,checked:0,status:'',fetching:null,damage};root.fill(0);root=null;
+  if($('renew'))$('renew').hidden=!!current;
   await attachReader(book,run);
   if(run!==generation)return;
   show('gate',false);paintChanges();paintNow();
@@ -187,44 +241,51 @@ async function unlock(prepared){
  }finally{root?.fill(0);opening=false}
 }
 async function receivePacket(packet,key){
+ if(renewing)return receiveRenewal(packet,key);
  present('busy','正在保存离线行程','请先别关掉同行。');
- const {book,meta}=await S.unpack(packet,key);
+ const {book,meta,current}=await S.unpack(packet,key);
  const salt=S.random(16),access=await AtlasAccess.protect(key);
  await V.install(packet,salt,access);
  existing=true;localAccess=await V.read('access');
  const verified=await AtlasAccess.open(localAccess);
  S.check(verified.length===key.length&&verified.every((n,i)=>n===key[i]),'未能验证本机保护密钥');
- return {book,meta,root:verified}
+ return {book,meta,current,root:verified}
 }
 let joining=false;
 async function join(secret){
- if(joining||existing)return;
+ if(joining||(existing&&!renewing))return;
  if(!AtlasLink.valid(secret)){needCode(A.issue||'系统没有带来安装码，请在这里直接重扫。');return}
  joining=true;
  present('busy','正在连接 Mac','请让两台设备使用同一 Wi-Fi。','如果系统询问本地网络权限，请点「允许」。');
  let prepared;
  function fail(e){
+  const saved=!!prepared;
   joining=false;prepared?.root.fill(0);prepared=null;
-  if(existing){gate();report('state',e)}
+  if(renewing&&saved){gate();report('state',e)}
+  else if(renewing)needCode(e.message||'补票未完成，请重新扫码。');
+  else if(existing){gate();report('state',e)}
   else needCode(e.message||'连接未完成，请在 Mac 上重新生成二维码。')
  }
  try{
   await AtlasLink.start({secret,host:false,onError:fail,
    onPhase:()=>present('busy','已找到 Mac','正在建立本地直连。','如果系统询问本地网络权限，请点「允许」。'),
    onChannel:async(channel,finish)=>{
-    present('busy','正在接收行程','保持屏幕亮着，完成后自动打开。');
+    present('busy',renewing?'正在接收票证':'正在接收行程','保持屏幕亮着，完成后自动打开。');
     let last=-1;
     await AtlasTransfer.receive(channel,async(packet,key)=>{prepared=await receivePacket(packet,key)},fraction=>{
      const n=Math.floor(fraction*100);
      if(n===last)return;
-     if(last<0){present('send','正在装入行程','放在 Mac 旁，保持屏幕亮着。','完成后会自动进入日程。');show('meter',true)}
+     if(last<0){present('send',renewing?'正在同步票证':'正在装入行程','放在 Mac 旁，保持屏幕亮着。','完成后会自动进入日程。');show('meter',true)}
      last=n;$('bar').value=fraction;label('amount',n+'%');
     });
     finish();joining=false;
     S.check(prepared,'本机行程没有保存完整');
     const ready=prepared;prepared=null;
+    const renewed=renewing;
+    if(renewed){releaseBook();renewing=false;show('reader',true)}
     if(navigator.storage?.persist)navigator.storage.persist().catch(e=>toast('存储保护申请失败 · '+describe(e)));
-    await unlock(ready)
+    await unlock(ready);
+    if(renewed&&session)toast('票证已同步 · 可离线查看')
    }})
  }catch(e){fail(e)}
 }

@@ -25,6 +25,17 @@ async function install(book,salt,access){
  st.add(access,'access');st.add(salt,'device');
  await handle(tx,st.add(book,'book'))
 }
+// An additive revision. The original is never overwritten, and the access
+// key, document salt, saved files, photos, preferences and feed are untouched.
+const revisionSlot='local-handbook-revision-1';
+async function activeBook(){
+ const revision=await read(revisionSlot);
+ return revision===undefined?read('book'):revision
+}
+async function acceptBook(packet){
+ const tx=db.transaction('state','readwrite');
+ await handle(tx,tx.objectStore('state').add(packet,revisionSlot))
+}
 async function setUpdate(next){
  const tx=db.transaction('state','readwrite'),st=tx.objectStore('state');
  return new Promise((resolve,reject)=>{
@@ -130,5 +141,5 @@ async function picture(key,name,file){
  await handle(tx,tx.objectStore('state').put(packet,id));
  return name;
 }
-globalThis.AtlasVault=Object.freeze({settings,writeSetting,picture,start,read,install,setUpdate,list,drop,protect,getFile,openPDF,viewer});
+globalThis.AtlasVault=Object.freeze({settings,writeSetting,picture,start,read,install,activeBook,acceptBook,setUpdate,list,drop,protect,getFile,openPDF,viewer});
 })();
