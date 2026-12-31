@@ -38,7 +38,7 @@ let renewing=false;
 // No new pairing link, document picker or reset of device credentials.
 const renew=document.createElement('button');
 renew.id='renew';renew.className='row';renew.type='button';
-renew.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M3 12h18M8 8h2v1H8zM14 15h2v1h-2z"/></svg><span>扫码补票<small>扫描 Mac 上「装同行」的二维码</small></span><svg><use href="#arrow"/></svg>';
+renew.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M3 12h18M8 8h2v1H8zM14 15h2v1h-2z"/></svg><span>扫码更新<small>扫描 Mac 上新版「装同行」的二维码</small></span><svg><use href="#arrow"/></svg>';
 $('sync').after(renew);
 const backToBook=document.createElement('button');
 backToBook.type='button';backToBook.className='quiet';backToBook.hidden=true;
@@ -55,7 +55,7 @@ renew.onclick=()=>{
  scan()
 };
 async function receiveRenewal(packet,incomingKey){
- present('busy','正在核对票证','原来的证件和设置会保留。');
+ present('busy','正在核对行程和票证','原来的证件和设置会保留。');
  const before=session;
  const {book,meta,current}=await S.unpack(packet,incomingKey);
  S.check(current,'安装码对应较早的手册，请打开 Mac 上最新版「装同行」。');
@@ -262,7 +262,7 @@ async function join(secret){
   const saved=!!prepared;
   joining=false;prepared?.root.fill(0);prepared=null;
   if(renewing&&saved){gate();report('state',e)}
-  else if(renewing)needCode(e.message||'补票未完成，请重新扫码。');
+  else if(renewing)needCode(e.message||'更新未完成，请重新扫码。');
   else if(existing){gate();report('state',e)}
   else needCode(e.message||'连接未完成，请在 Mac 上重新生成二维码。')
  }
@@ -270,12 +270,12 @@ async function join(secret){
   await AtlasLink.start({secret,host:false,onError:fail,
    onPhase:()=>present('busy','已找到 Mac','正在建立本地直连。','如果系统询问本地网络权限，请点「允许」。'),
    onChannel:async(channel,finish)=>{
-    present('busy',renewing?'正在接收票证':'正在接收行程','保持屏幕亮着，完成后自动打开。');
+    present('busy',renewing?'正在接收行程和票证':'正在接收行程','保持屏幕亮着，完成后自动打开。');
     let last=-1;
     await AtlasTransfer.receive(channel,async(packet,key)=>{prepared=await receivePacket(packet,key)},fraction=>{
      const n=Math.floor(fraction*100);
      if(n===last)return;
-     if(last<0){present('send',renewing?'正在同步票证':'正在装入行程','放在 Mac 旁，保持屏幕亮着。','完成后会自动进入日程。');show('meter',true)}
+     if(last<0){present('send',renewing?'正在同步行程和票证':'正在装入行程','放在 Mac 旁，保持屏幕亮着。','完成后会自动进入日程。');show('meter',true)}
      last=n;$('bar').value=fraction;label('amount',n+'%');
     });
     finish();joining=false;
@@ -351,7 +351,50 @@ window.atlasInsets=values=>{
 window.addEventListener('resize',applyViewport,{passive:true});
 window.addEventListener('orientationchange',applyViewport,{passive:true});
 for(const n of ['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),{passive:false,capture:true});
-const validPreference=k=>typeof k==='string'&&/^codex-(iberia-(book-v2|map-v2|locale-v1|ui-sound-v1|passenger-v2|open-transfers-v1)|trip-forecast-v2-.{1,32})$/.test(k);
+// Projection for the local clock. The signed feed keeps its original identifiers
+// and times for validation. Only the enrolled handbook supplies substitutions.
+function localClock(s){
+ if(!s.plan)return s.events;
+ const byId=new Map(s.events.map(e=>[e.id,e])),rows=new Map(byId);
+ const asMinutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const set=(id,ref,time,kind,title,choice=false)=>{
+  const base=byId.get(ref);
+  S.check(base&&typeof time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&
+    typeof title==='string'&&title.length<=300&&S.kinds.includes(kind),'本机日程无效');
+  const utc=base.utc+(asMinutes(time)-asMinutes(base.time))*60000;
+  rows.set(id,{...base,id,utc,time,kind,title,choice,original:time,note:id===ref?base.note:''})
+ };
+ const {changes,meals}=s.plan;
+ S.check(Array.isArray(changes)&&changes.length<=12&&Array.isArray(meals)&&meals.length<=8,'本机变动范围有误');
+ for(const [id,at,kind,title] of changes){
+  S.check(/^1-[4-7]$|^6-[6-8]$/.test(id),'日程编号无效');
+  const base=byId.get(id);
+  if(base&&(base.original||base.time)===at){rows.set(id,{...base,kind,title});continue}
+  set(id,id,at,kind,title)
+ }
+ for(const {id,skip,go,seat,back} of meals){
+  S.check(byId.get(id)?.kind==='food'&&Array.isArray(skip)&&skip.length<=2,'换餐地点无效');
+  for(const ref of skip){
+   S.check(byId.get(ref)?.day===byId.get(id).day&&['taxi','walk'].includes(byId.get(ref).kind),'换餐路段无效');
+   rows.delete(ref)
+  }
+  set(id,id,...seat,true);
+  if(go)set(id+'-go',id,...go,true);
+  if(back)set(id+'-back',id,...back,true)
+ }
+ const sorted=[...rows.values()].sort((a,b)=>a.utc-b.utc);
+ S.check(sorted.every((e,i)=>!i||e.utc>sorted[i-1].utc),'实时日程时间冲突');
+ return S.periods(sorted)
+}
+function publishPlan(plan){
+ const s=session;
+ const projected=localClock({...s,plan});
+ s.plan=plan;
+ if(readDoc){paintChanges();paintNow();refreshNotification()}
+ return projected
+}
+function refreshNotification(){}
+const validPreference=k=>typeof k==='string'&&/^codex-(meals-2027-v1|iberia-(book-v2|map-v2|locale-v1|ui-sound-v1|passenger-v2|open-transfers-v1)|trip-forecast-v2-.{1,32})$/.test(k);
 function send(op,value){port?.postMessage({op,value})}
 async function attachReader(book,run){
  detachReader();
@@ -378,13 +421,14 @@ async function attachReader(book,run){
       loaded=true;
       const buffer=book.buffer;
       new Uint8Array(buffer,0,book.byteOffset).fill(0);
-      port.postMessage({op:'load',value:{native:false,settings,bytes:buffer,offset:book.byteOffset,size:book.byteLength,packed:duoFiles?Object.fromEntries(Object.entries(duoFiles).map(([k,v])=>[k,v.slice(1)])):null,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
+      port.postMessage({op:'load',value:{native:false,settings,edges:readInsets(),bytes:buffer,offset:book.byteOffset,size:book.byteLength,packed:duoFiles?Object.fromEntries(Object.entries(duoFiles).map(([k,v])=>[k,v.slice(1)])):null,preload:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||location.protocol==='file:')}},[buffer]);break
      }
      case 'fail':stop(Error('阅读器 · '+String(value).slice(0,88)));break;
      case 'ready':readDoc=true;applyViewport();clearTimeout(timer);resolve();break;
      case 'hub':if(readDoc)openHub();break;
      case 'toast':if(!document.querySelector('dialog[open]'))toast(value);break;
 
+     case 'plan':publishPlan(value);break;
      case 'preference':{
       S.check(validPreference(value.k)&&typeof value.v==='string'&&value.v.length<262144,'该设置不能保存');
       s.settings[value.k]=value.v;await V.writeSetting(s.key,value.k,value.v);break
@@ -413,11 +457,11 @@ async function attachReader(book,run){
  });
 }
 function paintChanges(){
- if(session&&readDoc)send('edits',session.events.map(({day,slot,time,note,original})=>({day,slot,time,note,original})))
+ if(session&&readDoc)send('edits',localClock(session).filter(e=>!e.choice).map(({day,slot,time,note,original})=>({day,slot,time,note,original})))
 }
 function paintNow(){
  if(!session)return;
- const {current,next}=S.nowPair(session.events);
+ const {current,next}=S.nowPair(localClock(session));
  const item=current||next;
  $('moment').disabled=!item;
  if(!item){
@@ -429,7 +473,7 @@ function paintNow(){
  label('next',item.note||((current&&next)?'接下来 · '+(next.date===item.date?'':day(next)+' ')+next.time+'  '+next.title:'轻点查看当天行程'));
 }
 on('moment',()=>{
- const {current,next}=S.nowPair(session.events);const e=current||next;if(!e)return;
+ const {current,next}=S.nowPair(localClock(session));const e=current||next;if(!e)return;
  $('hub').close();
  send('jump',{day:e.day,slot:e.slot})
 });

@@ -22,11 +22,13 @@
   const exact = (o,keys) => plain(o) && Object.keys(o).sort().join(',')===keys;
   const MAX = 64*1024*1024;
   const currentBook = new Set([
-    'a5ad5baa270d5e24f143db410be346b8c69a94cfd764183c8fae518a967e686f',
-    '4d43be0f5b42c1a3b359f940fcf3a4901e4c929cd471820c9f59a3e190351bfe'
+    '3267890e108d92c9ef4eeeda8f6ddfa48d15f10c8705f7379e787ee1d338eeb2',
+    'dac749f69170c740ee4449373a791ec74e48f4242c5dc25bf27ef5fc2e8b9b85'
   ]);
   const validBook = new Set([
     ...currentBook,
+    'a5ad5baa270d5e24f143db410be346b8c69a94cfd764183c8fae518a967e686f',
+    '4d43be0f5b42c1a3b359f940fcf3a4901e4c929cd471820c9f59a3e190351bfe',
     '47f0f3e4385fd0a1c90e4302112cb159452b5c5d6e21b913ee42b4b05a372831',
     '43dda1bbbe6ec52c805ffa52cf2ab009cf53a4a08b6b98605df6899b59b214f2',
     'a7ced43e2f16aa109d9be571670dcd962acb81ad5643227be3c1205dfe0d77f7',

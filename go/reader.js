@@ -33,6 +33,8 @@ function photos(){
  }}
 }
 function back(){
+ const picker=document.querySelector('.ms-sheet[open]');
+ if(picker){picker.close();return}
  const confirmation=document.getElementById('resv-viewer-host-t534')?.shadowRoot?.querySelector('.ov:not([hidden])');
  const close=confirmation?.querySelector('button[aria-label*=关闭],button')||['.pass-view[open] .pass-back','.v-zoom[open] .cx-close','.cx-screen[open] .cx-close','#voucher-inline-t559[data-open="1"] .vi-close','[data-detail-panel] .detail-back'].map(s=>document.querySelector(s)).find(Boolean);
  if(close)close.click();else send('hub')
@@ -184,6 +186,40 @@ function trackSurface(){
  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',inspect);
  inspect()
 }
+// Executed inside the already hash-checked handbook. No vault API or key
+// enters the reader, and no meal preference is sent over the network.
+function planBridge(program){
+ if(!program.includes("const key='codex-meals-2027-v1'"))return program;
+ function share(){
+  const changes=[];
+  for(const [day,slots] of [[1,[4,5,6,7]],[6,[6,7,8]]]){
+   for(const slot of slots){
+    const [at,kind,title]=days[day].events[slot];
+    changes.push([day+'-'+slot,at,kind,title])
+   }
+  }
+  const meals=groups.filter(g=>g.choice).map(g=>{
+   const c=g.choice,name=local(c.id);
+   const travel=(leg,time,from,to)=>leg.m?[time,leg.mode,from+' → '+to]:null;
+   const skip=g.replaced.filter(i=>i!==g.index&&['walk','taxi'].includes(days[g.day].events[i][1])).map(i=>g.day+'-'+i);
+   return {id:g.day+'-'+g.index,skip,seat:[c.at,'food',name],go:travel(c.go,c.depart,g.start,name),back:travel(c.back,c.leave,name,g.end)}
+  });
+  window.atlasStore.project({changes,meals})
+ }
+ const first="function cache(d){return daySlots",next='duoWarm(g.day)';
+ for(const hook of [first,next])if(!program.includes(hook)||program.indexOf(hook)!==program.lastIndexOf(hook))throw Error('换餐时钟组件不匹配');
+ return program.replace(first,()=>share.toString()+'\n window.atlasStore.publish=share;\n '+first)
+   .replace(next,'share();'+next)
+}
+// Resolve the opening artwork in the first parser chunk. The phone sends
+// live inset changes to the main UI later, but they must not move this film.
+function stableOpening(head,edges){
+ if(edges===undefined)return head;
+ if(!Array.isArray(edges)||edges.length!==4||edges.some(x=>!Number.isFinite(x)||x<0||x>320))
+  throw Error('设备安全区尺寸无效');
+ return head.replace('--g-top:max(14px,env(safe-area-inset-top))','--g-top:'+Math.max(14,edges[0])+'px')
+            .replace('--g-bottom:max(18px,env(safe-area-inset-bottom))','--g-bottom:'+Math.max(18,edges[2])+'px')
+}
 function load(value){
  try{
   appMode=value.native;
@@ -193,7 +229,7 @@ function load(value){
   const hook='for(const [id,body] of extras){';
   const head=decoder.decode(bytes.subarray(0,chunk),{stream:true});
   if(!head.includes(hook)||!head.includes('script.textContent=program;')||!head.includes("if(!window.__bootOk)fail("))throw Error('手册加载器版本不匹配');
-  const prepared=head.replace(hook,'const localProgram=window.atlasStore.upgrade(program,styles,extras);'+hook)
+  const prepared=stableOpening(head,value.edges).replace(hook,'const localProgram=window.atlasStore.upgrade(program,styles,extras);'+hook)
     .replace('script.textContent=program;','script.textContent=localProgram;')
     .replace("if(!window.__bootOk)fail(","if(window.__bootOk)window.atlasStore.done();else fail(")
     .replace("function fail(message){","function fail(message){window.atlasStore.failed(message);")
@@ -204,11 +240,12 @@ function load(value){
   for(const n of ['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault(),{passive:false,capture:true});
   window.atlasStore={preferences:memory(value.settings,true),temporary:memory({},false),images:photos(),packed:value.packed,preload:value.preload,media:duoMedia,
    done(){
-    try{bind();trackSurface();send('ready')}catch(e){send('fail',e.message)}
+    try{bind();trackSurface();window.atlasStore.publish?.();send('ready')}catch(e){send('fail',e.message)}
    },
+   project(rows){send('plan',rows)},
    failed(message){send('fail',message)},
    upgrade(program,styles,extras){
-    const next=edition(program,styles,extras);
+    const next=planBridge(edition(program,styles,extras));
     if(!next.includes("if(durable){")||!next.includes("function atlasViewer("))throw Error("手册图片模块版本不匹配");
     return next.replace("if(durable){","const size=window.atlasStore.packed?.[slot];if(durable||size){")
      .replace("if(a!==w||b!==h)","if(a!==(size?.[0]??w)||b!==(size?.[1]??h))")

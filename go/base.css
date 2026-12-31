@@ -97,7 +97,7 @@ html.concealed dialog{opacity:0}html.concealed dialog::backdrop{background:var(-
 }
 @media(prefers-reduced-motion:reduce){.breath i{animation:none}#bar::-webkit-progress-value{transition:none}}
 
-#gate[data-look=resume] .entry{visibility:hidden}
+#gate:not([data-look]) .entry,#gate[data-look=resume] .entry{visibility:hidden}
 #gate[data-look=resume]{background:#f3efe6}
 @media(prefers-color-scheme:dark){#gate[data-look=resume]{background:#1b1c19}}
 :root{--sx-pad-top:env(safe-area-inset-top,0px);--sx-pad-right:env(safe-area-inset-right,0px);--sx-pad-bottom:env(safe-area-inset-bottom,0px);--sx-pad-left:env(safe-area-inset-left,0px)}

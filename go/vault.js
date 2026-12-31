@@ -27,9 +27,11 @@ async function install(book,salt,access){
 }
 // An additive revision. The original is never overwritten, and the access
 // key, document salt, saved files, photos, preferences and feed are untouched.
-const revisionSlot='local-handbook-revision-1';
+const revisionSlot='local-handbook-revision-2';
 async function activeBook(){
- const revision=await read(revisionSlot);
+ const latest=await read(revisionSlot);
+ if(latest!==undefined)return latest;
+ const revision=await read('local-handbook-revision-1');
  return revision===undefined?read('book'):revision
 }
 async function acceptBook(packet){
